@@ -24,6 +24,9 @@ class AppGraph(context: Context) {
     val appContext: Context = context.applicationContext
     val scanner: BleScanner = BleScanner.get(appContext)
     val prefs: PrefsRepository = PrefsRepository(appContext)
+    /** Lets other FindTrack phones see this phone (Settings switch, off by default). */
+    val advertiser: com.findtrack.app.ble.PeerAdvertiser =
+        com.findtrack.app.ble.PeerAdvertiser(appContext)
     val location: LocationRepository = LocationRepository(appContext)
     val database: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, AppDatabase.NAME)
@@ -39,6 +42,13 @@ class AppGraph(context: Context) {
         // tracking service (no ViewModel yet).
         appScope.launch {
             prefs.scanProfile.collect { scanner.setProfile(ScanProfile.fromKey(it)) }
+        }
+        // Advertising starts and stops with the stored switch, even when the
+        // process is started by a notification without any screen open.
+        appScope.launch {
+            prefs.peerVisible.collect { visible ->
+                if (visible) advertiser.start() else advertiser.stop()
+            }
         }
     }
 }
@@ -58,7 +68,22 @@ class FindTrackApp : Application() {
         super.onCreate()
         graphInstance = AppGraph(this)
         createTrackingChannel()
+        createAlertsChannel()
         com.findtrack.app.update.UpdateInstaller.updateChannel(this)
+    }
+
+    /** Out-of-range and left-behind alerts: they must be heard, so HIGH importance. */
+    private fun createAlertsChannel() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            com.findtrack.app.service.TrackingService.ALERTS_CHANNEL_ID,
+            getString(R.string.alerts_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = getString(R.string.alerts_channel_desc)
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channel)
     }
 
     private fun createTrackingChannel() {

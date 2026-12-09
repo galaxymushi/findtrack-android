@@ -3,6 +3,8 @@ package com.findtrack.app.ui.screens
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +30,10 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhonelinkRing
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Sensors
@@ -76,6 +80,7 @@ import com.findtrack.app.ui.theme.PageBg
 import com.findtrack.app.ui.theme.TextPrimary
 import com.findtrack.app.ui.theme.TextSecondary
 import com.findtrack.app.ui.theme.TextTertiary
+import com.findtrack.app.ui.theme.ThemeMode
 
 /**
  * Settings — permissions status, simulation (demo) mode, sound feedback,
@@ -86,6 +91,7 @@ fun SettingsScreen(
     vm: FindTrackViewModel,
     onBack: () -> Unit,
     onRequestPermissions: () -> Unit,
+    onOpenTips: () -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val context = LocalContext.current
@@ -98,8 +104,21 @@ fun SettingsScreen(
     val downloadingVersion by vm.downloadingVersion.collectAsStateWithLifecycle()
     val downloadProgress by vm.downloadProgress.collectAsStateWithLifecycle()
     val scanProfile by vm.scanProfile.collectAsStateWithLifecycle()
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val outOfRangeAlerts by vm.outOfRangeAlerts.collectAsStateWithLifecycle()
+    val leftBehindAlerts by vm.leftBehindAlerts.collectAsStateWithLifecycle()
+    val peerVisible by vm.peerVisible.collectAsStateWithLifecycle()
 
     var scanDialogOpen by remember { mutableStateOf(false) }
+    var themeDialogOpen by remember { mutableStateOf(false) }
+
+    // Advertising is a separate permission on Android 12+; ask only when the
+    // user turns the switch on.
+    val advertiseLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) vm.setPeerVisible(true)
+    }
 
     val missing = vm.missingPermissions(context)
 
@@ -113,6 +132,134 @@ fun SettingsScreen(
     ) {
         BackTopBar(title = "Settings", onBack = onBack)
         Spacer(modifier = Modifier.height(4.dp))
+
+        // ---------------------------------------------------- appearance
+        SectionLabel("Appearance")
+        SectionCard {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { themeDialogOpen = true }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIconBubble(Icons.Outlined.Palette)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = "Theme",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = when (themeMode) {
+                                ThemeMode.SYSTEM -> "Follow the phone (System)"
+                                ThemeMode.LIGHT -> "Always light"
+                                ThemeMode.DARK -> "Always dark"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = TextTertiary
+                    )
+                }
+                SettingsDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenTips() }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIconBubble(Icons.Outlined.Lightbulb)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = "Tips & accuracy",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Distance limits, battery and how the alerts work",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = TextTertiary
+                    )
+                }
+            }
+        }
+
+        if (themeDialogOpen) {
+            AlertDialog(
+                onDismissRequest = { themeDialogOpen = false },
+                title = { Text("Theme") },
+                text = {
+                    Column {
+                        ThemeMode.entries.forEach { option ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        vm.setThemeMode(option)
+                                        themeDialogOpen = false
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = themeMode == option,
+                                    onClick = {
+                                        vm.setThemeMode(option)
+                                        themeDialogOpen = false
+                                    }
+                                )
+                                Column(modifier = Modifier.padding(start = 8.dp)) {
+                                    Text(
+                                        text = when (option) {
+                                            ThemeMode.SYSTEM -> "System"
+                                            ThemeMode.LIGHT -> "Light"
+                                            ThemeMode.DARK -> "Dark"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = when (option) {
+                                            ThemeMode.SYSTEM -> "Use the phone's dark mode setting"
+                                            ThemeMode.LIGHT -> "Keep the bright look"
+                                            ThemeMode.DARK -> "Easier on the eyes at night"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { themeDialogOpen = false }) {
+                        Text(stringResource(R.string.device_rename_cancel))
+                    }
+                }
+            )
+        }
 
         // -------------------------------------------------- permissions
         SectionLabel("Permissions")
@@ -318,6 +465,48 @@ fun SettingsScreen(
                         tint = TextTertiary
                     )
                 }
+            }
+        }
+
+        // -------------------------------------------------------- alerts
+        SectionLabel("Alerts")
+        SectionCard {
+            Column {
+                SwitchRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    title = "Signal lost alert",
+                    subtitle = "Notify when a tracked device goes out of range",
+                    checked = outOfRangeAlerts,
+                    onCheckedChange = { vm.setOutOfRangeAlerts(it) }
+                )
+                SettingsDivider()
+                SwitchRow(
+                    icon = Icons.Outlined.Sensors,
+                    title = "Left behind alert",
+                    subtitle = "Learn the signal, then warn when it drops far below it",
+                    checked = leftBehindAlerts,
+                    onCheckedChange = { vm.setLeftBehindAlerts(it) }
+                )
+                SettingsDivider()
+                SwitchRow(
+                    icon = Icons.Outlined.Bluetooth,
+                    title = "Visible to other FindTrack phones",
+                    subtitle = if (peerVisible) {
+                        "This phone is discoverable by FindTrack on other phones"
+                    } else {
+                        "Off by default — turn on to find this phone from another phone"
+                    },
+                    checked = peerVisible,
+                    onCheckedChange = { wantOn ->
+                        if (!wantOn) {
+                            vm.setPeerVisible(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            advertiseLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+                        } else {
+                            vm.setPeerVisible(true)
+                        }
+                    }
+                )
             }
         }
 

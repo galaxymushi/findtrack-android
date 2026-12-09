@@ -22,6 +22,10 @@ class PrefsRepository(private val context: Context) {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val LAST_NOTIFIED_VERSION = stringPreferencesKey("last_notified_version")
         val SCAN_PROFILE = stringPreferencesKey("scan_profile")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ALERT_OUT_OF_RANGE = booleanPreferencesKey("alert_out_of_range")
+        val ALERT_LEFT_BEHIND = booleanPreferencesKey("alert_left_behind")
+        val PEER_VISIBLE = booleanPreferencesKey("peer_visible")
     }
 
     /** Simulated devices for reviewing the UI without BLE hardware. */
@@ -39,6 +43,42 @@ class PrefsRepository(private val context: Context) {
     /** Scan duty cycle: FAST, BALANCED or SAVER (see ScanProfile). */
     val scanProfile: Flow<String> = context.settingsStore.data.map {
         it[Keys.SCAN_PROFILE] ?: "BALANCED"
+    }
+
+    /** SYSTEM, LIGHT or DARK (see ThemeMode). */
+    val themeMode: Flow<String> = context.settingsStore.data.map {
+        it[Keys.THEME_MODE] ?: "SYSTEM"
+    }
+
+    /** Notify when a tracked device drops out of range. */
+    val outOfRangeAlerts: Flow<Boolean> = context.settingsStore.data.map {
+        it[Keys.ALERT_OUT_OF_RANGE] ?: true
+    }
+
+    /** Notify when a watched device is left behind (signal falls below its learned baseline). */
+    val leftBehindAlerts: Flow<Boolean> = context.settingsStore.data.map {
+        it[Keys.ALERT_LEFT_BEHIND] ?: true
+    }
+
+    /** Let other FindTrack phones see this phone over Bluetooth. */
+    val peerVisible: Flow<Boolean> = context.settingsStore.data.map {
+        it[Keys.PEER_VISIBLE] ?: false
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        context.settingsStore.edit { it[Keys.THEME_MODE] = mode }
+    }
+
+    suspend fun setOutOfRangeAlerts(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.ALERT_OUT_OF_RANGE] = enabled }
+    }
+
+    suspend fun setLeftBehindAlerts(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.ALERT_LEFT_BEHIND] = enabled }
+    }
+
+    suspend fun setPeerVisible(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.PEER_VISIBLE] = enabled }
     }
 
     suspend fun setDemoMode(enabled: Boolean) {

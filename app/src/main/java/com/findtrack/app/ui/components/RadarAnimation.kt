@@ -59,21 +59,25 @@ fun RadarAnimation(
         label = "radar3"
     )
 
+    // Read the theme colors before the draw scope, which is not composable.
+    val ringColor = GreenRadarRing
+    val fillColor = GreenRadarFill
+
     Box(modifier = modifier.size(outerDiameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(outerDiameter)) {
             val maxRadius = size.minDimension / 2f
             // Static base rings.
             drawCircle(
-                color = GreenRadarFill,
+                color = fillColor,
                 radius = maxRadius * 0.96f
             )
             drawCircle(
-                color = GreenRadarRing,
+                color = ringColor,
                 radius = maxRadius * 0.66f,
                 style = Stroke(width = 2.dp.toPx())
             )
             drawCircle(
-                color = GreenRadarRing,
+                color = ringColor,
                 radius = maxRadius * 0.36f,
                 style = Stroke(width = 2.dp.toPx())
             )

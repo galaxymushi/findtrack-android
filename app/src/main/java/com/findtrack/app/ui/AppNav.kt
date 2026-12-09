@@ -36,6 +36,7 @@ import com.findtrack.app.ui.screens.FinderMapScreen
 import com.findtrack.app.ui.screens.HistoryScreen
 import com.findtrack.app.ui.screens.HomeScreen
 import com.findtrack.app.ui.screens.SettingsScreen
+import com.findtrack.app.ui.screens.TipsScreen
 import com.findtrack.app.ui.screens.TrackingScreen
 import com.findtrack.app.ui.screens.WelcomeScreen
 import com.findtrack.app.ui.theme.PageBg
@@ -208,6 +209,13 @@ fun AppNav() {
                     vm = vm,
                     onBack = { navController.popBackStack() },
                     onRequestPermissions = requestPermissions,
+                    onOpenTips = { navController.navigate("tips") },
+                    contentPadding = statusBarPadding
+                )
+            }
+            composable("tips") {
+                TipsScreen(
+                    onBack = { navController.popBackStack() },
                     contentPadding = statusBarPadding
                 )
             }

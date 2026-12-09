@@ -55,7 +55,9 @@ data class DeviceListEntry(
     val distanceM: Double?,
     val isNearby: Boolean,
     /** User alias, when one has been set for a saved device. */
-    val customName: String? = null
+    val customName: String? = null,
+    /** Another phone that runs FindTrack. */
+    val isPeer: Boolean = false
 ) {
     companion object {
         fun from(device: TrackedDevice, saved: SavedDeviceEntity?) = DeviceListEntry(
@@ -68,7 +70,8 @@ data class DeviceListEntry(
             iconType = device.iconType,
             distanceM = device.distanceM,
             isNearby = device.isNearby,
-            customName = saved?.customName
+            customName = saved?.customName,
+            isPeer = device.isPeer
         )
 
         fun fromSaved(entity: SavedDeviceEntity) = DeviceListEntry(
@@ -193,6 +196,32 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
         .map { ScanProfile.fromKey(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ScanProfile.BALANCED)
 
+    /** Light / Dark / System (Settings → Appearance). */
+    val themeMode: StateFlow<com.findtrack.app.ui.theme.ThemeMode> = prefs.themeMode
+        .map { com.findtrack.app.ui.theme.ThemeMode.fromKey(it) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            com.findtrack.app.ui.theme.ThemeMode.SYSTEM
+        )
+
+    /** Warn when a tracked device goes out of range. */
+    val outOfRangeAlerts: StateFlow<Boolean> = prefs.outOfRangeAlerts
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Warn when a tracked device is being left behind. */
+    val leftBehindAlerts: StateFlow<Boolean> = prefs.leftBehindAlerts
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** This phone is visible to other FindTrack phones. */
+    val peerVisible: StateFlow<Boolean> = prefs.peerVisible
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Nearby phones that also run FindTrack. */
+    val peers: StateFlow<List<DeviceListEntry>> = devices
+        .map { list -> list.filter { it.isPeer } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     /** Null until DataStore has loaded, so the welcome screen never flashes. */
     val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -291,6 +320,13 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
                 }
         }
 
+        // Keep the home screen widget count current while the app runs.
+        viewModelScope.launch {
+            nearbyCount.collect { count ->
+                com.findtrack.app.widget.NearbyWidgetProvider.update(getApplication(), count)
+            }
+        }
+
         // Quietly look for a newer GitHub release after the first screens settle.
         viewModelScope.launch {
             delay(2_500)
@@ -350,6 +386,11 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
         TrackingService.stop(context)
     }
 
+    /** Removes a saved device (long-press menu on the Devices list). */
+    fun removeSaved(address: String) {
+        viewModelScope.launch { deviceDao.delete(address) }
+    }
+
     fun toggleSaved(entry: DeviceListEntry) {
         viewModelScope.launch {
             if (entry.isSaved) deviceDao.delete(entry.address)
@@ -382,6 +423,29 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setScanProfile(profile: ScanProfile) {
         viewModelScope.launch { prefs.setScanProfile(profile.name) }
+    }
+
+    fun setThemeMode(mode: com.findtrack.app.ui.theme.ThemeMode) {
+        viewModelScope.launch { prefs.setThemeMode(mode.name) }
+    }
+
+    fun setOutOfRangeAlerts(enabled: Boolean) {
+        viewModelScope.launch { prefs.setOutOfRangeAlerts(enabled) }
+    }
+
+    fun setLeftBehindAlerts(enabled: Boolean) {
+        viewModelScope.launch { prefs.setLeftBehindAlerts(enabled) }
+    }
+
+    /**
+     * Turns "visible to other FindTrack phones" on or off. Advertising needs
+     * the Bluetooth advertise permission on Android 12+; without it the switch
+     * stays off and nothing else changes.
+     */
+    fun setPeerVisible(enabled: Boolean) {
+        viewModelScope.launch { prefs.setPeerVisible(enabled) }
+        val advertiser = graph.advertiser
+        if (enabled) advertiser.start() else advertiser.stop()
     }
 
     /** Writes all history to a CSV in the cache and opens the share sheet. */

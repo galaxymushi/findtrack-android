@@ -2,7 +2,9 @@ package com.findtrack.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SensorsOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,13 +53,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.findtrack.app.R
 import com.findtrack.app.ble.DistanceEstimator
 import com.findtrack.app.ui.DeviceListEntry
 import com.findtrack.app.ui.FindTrackViewModel
 import com.findtrack.app.ui.components.DeviceIconBubble
 import com.findtrack.app.ui.components.FarBadge
 import com.findtrack.app.ui.components.NearbyBadge
+import com.findtrack.app.ui.components.PeerBadge
 import com.findtrack.app.ui.components.SectionCard
 import com.findtrack.app.ui.components.SignalBars
 import com.findtrack.app.ui.theme.CardWhite
@@ -97,6 +104,11 @@ fun DevicesScreen(
     var sort by remember { mutableStateOf(DeviceSort.STRONGEST) }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // Long-press menu: rename or remove a saved device without opening it.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<DeviceListEntry?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var removeTarget by remember { mutableStateOf<DeviceListEntry?>(null) }
 
     val live = devices.filter { it.lastSeen != null }
     val counts = mapOf(
@@ -285,25 +297,158 @@ fun DevicesScreen(
                         DeviceRow(
                             device = device,
                             onClick = { onOpenDevice(device.address) },
+                            onLongClick = { menuFor = device.address },
                             onToggleSaved = { vm.toggleSaved(device) }
                         )
                     }
                 }
             }
         }
+
+        // ------------------------------------------- long-press actions
+        val menuDevice = shown.firstOrNull { it.address == menuFor }
+        if (menuDevice != null) {
+            DeviceActionsDialog(
+                device = menuDevice,
+                onDismiss = { menuFor = null },
+                onRename = {
+                    renameTarget = menuDevice
+                    renameText = menuDevice.customName ?: ""
+                    menuFor = null
+                },
+                onRemove = {
+                    removeTarget = menuDevice
+                    menuFor = null
+                },
+                onSave = {
+                    vm.toggleSaved(menuDevice)
+                    menuFor = null
+                }
+            )
+        }
+
+        val renaming = renameTarget
+        if (renaming != null) {
+            AlertDialog(
+                onDismissRequest = { renameTarget = null },
+                title = { Text(stringResource(R.string.device_rename_title)) },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = renameText,
+                            onValueChange = { renameText = it },
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.device_rename_label)) }
+                        )
+                        Text(
+                            text = stringResource(R.string.device_rename_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        vm.renameDevice(renaming.address, renameText)
+                        renameTarget = null
+                    }) { Text(stringResource(R.string.device_rename_save)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renameTarget = null }) {
+                        Text(stringResource(R.string.device_rename_cancel))
+                    }
+                }
+            )
+        }
+
+        val removing = removeTarget
+        if (removing != null) {
+            AlertDialog(
+                onDismissRequest = { removeTarget = null },
+                title = { Text("Remove saved device?") },
+                text = {
+                    Text(
+                        "${removing.name} will be removed from your saved list. " +
+                            "Its history stays on this phone."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        vm.removeSaved(removing.address)
+                        removeTarget = null
+                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { removeTarget = null }) {
+                        Text(stringResource(R.string.device_rename_cancel))
+                    }
+                }
+            )
+        }
     }
 }
 
+/** Small menu opened by a long press on a device row. */
+@Composable
+private fun DeviceActionsDialog(
+    device: DeviceListEntry,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onRemove: () -> Unit,
+    onSave: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(device.name) },
+        text = {
+            Column {
+                if (device.isSaved) {
+                    ActionRow("Rename device", onRename)
+                    ActionRow("Remove from saved", onRemove, danger = true)
+                } else {
+                    ActionRow("Save device", onSave)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.device_rename_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit, danger: Boolean = false) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (danger) MaterialTheme.colorScheme.error else TextPrimary
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeviceRow(
     device: DeviceListEntry,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggleSaved: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 14.dp, end = 4.dp, top = 13.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -320,7 +465,10 @@ private fun DeviceRow(
                     color = TextPrimary,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (device.lastSeen != null) {
+                if (device.isPeer) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    PeerBadge()
+                } else if (device.lastSeen != null) {
                     Spacer(modifier = Modifier.width(8.dp))
                     if (device.isNearby) NearbyBadge() else FarBadge()
                 }

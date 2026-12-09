@@ -90,6 +90,23 @@
     <string name="settings_scan_saver">Battery saver</string>
     <string name="settings_scan_saver_sub">Slower updates — lasts longest on a charge</string>
 
+    <!-- Alerts (out of range / left behind) -->
+    <string name="alerts_channel_name">Device alerts</string>
+    <string name="alerts_channel_desc">Tells you when a tracked device goes out of range or is left behind.</string>
+    <string name="alert_out_of_range_title">Signal lost — %1$s</string>
+    <string name="alert_out_of_range_text">The device is out of range. Its last seen place is saved in History.</string>
+    <string name="alert_left_behind_title">You may be leaving %1$s behind</string>
+    <string name="alert_left_behind_text">The signal got much weaker than when you started tracking. Go back and check.</string>
+
+    <!-- Quick Settings tile + home screen widget -->
+    <string name="tile_label">Scan devices</string>
+    <string name="widget_label">FindTrack nearby</string>
+    <string name="widget_description">Shows how many Bluetooth devices are nearby. Tap to open FindTrack.</string>
+    <string name="widget_title">FINDTRACK</string>
+    <string name="widget_nearby_count">%1$d nearby</string>
+    <string name="widget_nearby_count_zero">No devices yet</string>
+    <string name="widget_open">Tap to scan</string>
+
     <!-- History export -->
     <string name="settings_export_history">Export history (CSV)</string>
     <string name="settings_export_history_sub">Share your saved locations as a spreadsheet file</string>

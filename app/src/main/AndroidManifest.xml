@@ -18,6 +18,12 @@
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- "Visible to other FindTrack phones": this phone advertises a private
+         FindTrack service UUID (off by default in Settings). -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADVERTISE"
+        tools:targetApi="s" />
+
     <!-- Device location is used to save "last seen" places in History. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -70,6 +76,31 @@
             android:name=".service.TrackingService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- Quick Settings tile: one tap opens FindTrack and starts scanning. -->
+        <service
+            android:name=".tile.ScanTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_bluetooth"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home screen widget: nearby count + scan button. -->
+        <receiver
+            android:name=".widget.NearbyWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nearby_widget_info" />
+        </receiver>
 
         <!-- Starts APK downloads from the update notification and posts the
              "tap to install" notification when DownloadManager finishes. -->

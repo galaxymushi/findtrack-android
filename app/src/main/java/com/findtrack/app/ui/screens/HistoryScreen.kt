@@ -2,6 +2,7 @@ package com.findtrack.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,10 +23,12 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,10 +58,12 @@ import com.findtrack.app.ui.theme.TextPrimary
 import com.findtrack.app.ui.theme.TextSecondary
 import com.findtrack.app.ui.theme.TextTertiary
 import com.findtrack.app.util.TimeFormat
+import com.findtrack.app.util.groupHistory
+import java.util.Calendar
 
 /**
  * History — chronological record of where each saved/tracked device was last
- * seen, with a confirmation-protected clear action and the design's info card.
+ * seen. Rows are grouped by day and can be filtered to one device.
  */
 @Composable
 fun HistoryScreen(
@@ -68,6 +73,19 @@ fun HistoryScreen(
 ) {
     val history by vm.history.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
+    var filterAddress by remember { mutableStateOf<String?>(null) }
+
+    // One filter chip per device, newest name wins.
+    val deviceFilters = remember(history) {
+        history.map { it.address to it.name }.distinctBy { it.first }
+    }
+    val filtered = remember(history, filterAddress) {
+        filterAddress?.let { address -> history.filter { it.address == address } } ?: history
+    }
+    val groups = remember(filtered) {
+        val now = System.currentTimeMillis()
+        groupHistory(filtered, startOfTodayMillis(now))
+    }
 
     Column(
         modifier = Modifier
@@ -110,23 +128,61 @@ fun HistoryScreen(
             return@Column
         }
 
+        // ------------------------------------------------------- filters
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 10.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HistoryChip(
+                label = "All (${history.size})",
+                selected = filterAddress == null,
+                onClick = { filterAddress = null }
+            )
+            deviceFilters.forEach { (address, name) ->
+                val count = history.count { it.address == address }
+                HistoryChip(
+                    label = "$name ($count)",
+                    selected = filterAddress == address,
+                    onClick = {
+                        filterAddress = if (filterAddress == address) null else address
+                    }
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            item {
-                SectionCard(modifier = Modifier.padding(top = 8.dp)) {
-                    Column {
-                        history.forEachIndexed { index, entry ->
-                            HistoryRow(entry = entry, onClick = { onOpenDevice(entry.address) })
-                            if (index != history.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                        .height(1.dp)
-                                        .background(DividerColor)
+            groups.forEach { group ->
+                item(key = "header-${group.label}") {
+                    Text(
+                        text = group.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp, start = 4.dp)
+                    )
+                }
+                item(key = "rows-${group.label}") {
+                    SectionCard {
+                        Column {
+                            group.entries.forEachIndexed { index, entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    onClick = { onOpenDevice(entry.address) }
                                 )
+                                if (index != group.entries.lastIndex) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp)
+                                            .height(1.dp)
+                                            .background(DividerColor)
+                                    )
+                                }
                             }
                         }
                     }
@@ -175,36 +231,50 @@ fun HistoryScreen(
     }
 
     if (confirmClear) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear history?") },
             text = { Text("This removes all recorded device locations from this phone. This cannot be undone.") },
             confirmButton = {
-                Text(
-                    text = "Clear",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            vm.clearHistory()
-                            confirmClear = false
-                        }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                TextButton(onClick = {
+                    vm.clearHistory()
+                    filterAddress = null
+                    confirmClear = false
+                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                Text(
-                    text = "Cancel",
-                    color = TextSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { confirmClear = false }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
             }
         )
     }
 }
+
+@Composable
+private fun HistoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) GreenPrimary else GreenSoftBg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White else GreenTextAccent
+        )
+    }
+}
+
+/** Local midnight, used as the "Today" boundary for the date groups. */
+private fun startOfTodayMillis(now: Long): Long =
+    Calendar.getInstance().apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
 @Composable
 private fun HistoryRow(entry: HistoryEntity, onClick: () -> Unit) {

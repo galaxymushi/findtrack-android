@@ -308,7 +308,20 @@ class BleScanner private constructor(context: Context) {
         } catch (_: SecurityException) {
             result.scanRecord?.deviceName
         }
-        val name = advertised?.trim()?.takeIf { it.isNotEmpty() } ?: "Unknown device"
+        // A FindTrack phone advertises a private service UUID; that is how two
+        // phones that run this app find each other.
+        val advertisedUuids = try {
+            result.scanRecord?.serviceUuids?.map { it.uuid.toString() }
+        } catch (_: Exception) {
+            null
+        }
+        val isPeer = PeerDetect.advertisesFindTrack(advertisedUuids)
+
+        val name = if (isPeer) {
+            PeerDetect.peerName(advertised)
+        } else {
+            advertised?.trim()?.takeIf { it.isNotEmpty() } ?: "Unknown device"
+        }
 
         val now = System.currentTimeMillis()
         val current = _devices.value
@@ -319,7 +332,8 @@ class BleScanner private constructor(context: Context) {
             (previous.rssi * (1 - RSSI_SMOOTHING) + rssi * RSSI_SMOOTHING).roundToInt()
         }
 
-        val updated = current + (address to TrackedDevice(address, name, smoothed, now))
+        val updated = current +
+            (address to TrackedDevice(address, name, smoothed, now, isPeer = isPeer))
         _devices.value = trim(updated)
     }
 

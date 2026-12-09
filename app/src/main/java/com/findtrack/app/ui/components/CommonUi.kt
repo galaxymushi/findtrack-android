@@ -102,6 +102,24 @@ fun NearbyBadge(modifier: Modifier = Modifier) {
     }
 }
 
+/** Green pill that marks another phone running FindTrack. */
+@Composable
+fun PeerBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(GreenSoftBg)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = "FindTrack",
+            color = GreenTextAccent,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
 /** Gray "Far" pill badge. */
 @Composable
 fun FarBadge(modifier: Modifier = Modifier) {

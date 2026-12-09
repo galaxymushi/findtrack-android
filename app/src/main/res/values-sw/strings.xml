@@ -90,6 +90,23 @@
     <string name="settings_scan_saver">Kuokoa betri</string>
     <string name="settings_scan_saver_sub">Masasisho ya polepole — hudumu muda mrefu zaidi</string>
 
+    <!-- Alerts (out of range / left behind) -->
+    <string name="alerts_channel_name">Arifa za kifaa</string>
+    <string name="alerts_channel_desc">Inakujulisha kifaa kinapotoka mbali au unapokisahau.</string>
+    <string name="alert_out_of_range_title">Ishara imepotea — %1$s</string>
+    <string name="alert_out_of_range_text">Kifaa kiko mbali. Mahali palipokutwa mara ya mwisho pamehifadhiwa kwenye Historia.</string>
+    <string name="alert_left_behind_title">Huenda unamwacha %1$s nyuma</string>
+    <string name="alert_left_behind_text">Ishara imepungua sana kuliko ilivyokuwa mwanzoni. Rudi ukakague.</string>
+
+    <!-- Quick Settings tile + home screen widget -->
+    <string name="tile_label">Tafuta vifaa</string>
+    <string name="widget_label">Vifaa vya FindTrack vya karibu</string>
+    <string name="widget_description">Inaonyesha idadi ya vifaa vya Bluetooth vilivyo karibu. Gusa kufungua FindTrack.</string>
+    <string name="widget_title">FINDTRACK</string>
+    <string name="widget_nearby_count">%1$d viko karibu</string>
+    <string name="widget_nearby_count_zero">Hakuna kifaa bado</string>
+    <string name="widget_open">Gusa kutafuta</string>
+
     <!-- History export -->
     <string name="settings_export_history">Hamisha historia (CSV)</string>
     <string name="settings_export_history_sub">Shiriki maeneo yaliyohifadhiwa kama faili la spreadsheet</string>

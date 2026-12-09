@@ -12,13 +12,15 @@ data class TrackedDevice(
     val name: String,
     val rssi: Int,
     val lastSeen: Long,
-    val isDemo: Boolean = false
+    val isDemo: Boolean = false,
+    /** Another phone that runs FindTrack and is visible to other phones. */
+    val isPeer: Boolean = false
 ) {
     val distanceM: Double
         get() = DistanceEstimator.distanceFromRssi(rssi)
 
     val iconType: DeviceIconType
-        get() = classifyDevice(name)
+        get() = if (isPeer) DeviceIconType.PHONE else classifyDevice(name)
 
     /** "Nearby" per the design: within 30 m estimated distance. */
     val isNearby: Boolean
