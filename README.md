@@ -11,6 +11,20 @@ Google Maps tile layer (API key) and the GitHub Releases update check.
 
 ---
 
+## Download the app
+
+Scan this QR code with a phone camera, or open the direct link. The download starts at once.
+
+<p align="center">
+  <img src="findtrack-download-qr.png" alt="QR code that opens the FindTrack APK download" width="260">
+</p>
+
+**Direct APK link:** <https://github.com/galaxymushi/findtrack-android/releases/latest/download/app-release.apk>
+
+After the download, open the file on the phone. Android asks you to allow installs from this source.
+
+---
+
 ## 1. Deliverables in this folder
 
 | Item | Location |
