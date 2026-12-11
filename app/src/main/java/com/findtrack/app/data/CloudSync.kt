@@ -52,6 +52,18 @@ class CloudSync(context: Context) {
         }.onFailure { Log.w(TAG, "Device sync failed", it) }.getOrDefault(false)
     }
 
+    /**
+     * Deletes the signed-in user's cloud rows (profile and saved devices).
+     * Called before the Clerk account is deleted, while the session is valid.
+     */
+    suspend fun deleteCloudData(): Boolean {
+        val convex = client ?: return false
+        return runCatching {
+            convex.mutation<String?>("users:remove", emptyMap<String, Any?>())
+            true
+        }.onFailure { Log.w(TAG, "Cloud delete failed", it) }.getOrDefault(false)
+    }
+
     private companion object {
         const val TAG = "CloudSync"
     }

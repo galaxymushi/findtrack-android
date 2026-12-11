@@ -122,7 +122,7 @@ announced at most once.
   device summary card and "Last seen location" from History.
 - **History** — chronological device sightings with place, time and RSSI pill,
   tap → device detail, clear-history with confirmation, info card.
-- **Settings** — **Account** (email, cloud sync state, sign out), permission status + fix buttons, Bluetooth state, **scan speed**
+- **Settings** — **Account** (email, cloud sync state, sign out, **delete account**), permission status + fix buttons, Bluetooth state, **scan speed**
   (Fast / Balanced / Battery saver), **Demo mode** switch, proximity sound switch,
   replay welcome, **check for updates**, **export history (CSV)**, clear history,
   about.
@@ -196,7 +196,7 @@ announced at most once.
 
 **Compatibility:** minSdk 26 (Android 8.0) → targetSdk 35 (Android 15), compileSdk 36
 (needed by the Clerk SDK).
-Version 1.5.5. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
+Version 1.5.6. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
 
 ### Maps
 Every phone shows **real street maps** out of the box. The app uses
@@ -246,6 +246,13 @@ skipped. To turn accounts on:
 
 Both values reach the app through `BuildConfig`, so they never sit in source code.
 `local.properties` is git-ignored.
+
+### Delete an account
+The signed-in user deletes the account in **Settings → Delete account**.
+The app removes the Convex rows first, then deletes the Clerk account, then shows
+the welcome flow again. Devices, places and settings on the phone stay.
+Google Play asks for an in-app path like this. Keep a web page too, for people
+who cannot open the app. The page must say how to ask for deletion.
 
 ---
 
@@ -312,13 +319,44 @@ channel.
   formatting, bearing stability, version comparison, CSV escaping/naming —
   `gradlew testDebugUnitTest` (28 tests).
 - Build verification: `assembleDebug`, `assembleRelease`, `bundlePlay` and the unit
-  tests pass on 1.5.5.
+  tests pass on 1.5.6.
 - Account flow was checked only in the no-key build (the account step offers
   **Continue without an account**). Real sign-in and cloud sync need Clerk and Convex
   keys from §4, which this build does not have.
 - On-device verification: installed and exercised on a running Android 34
   emulator (Pixel 6), including permission flow, all seven screens, demo mode,
   tracking session start/stop and history persistence (screenshots captured).
+
+### Repeat the check on an emulator
+Use these steps after a change that touches the welcome flow or Settings:
+
+1. Start the emulator:
+   ```
+   emulator -avd emo_test -no-window -no-audio -no-boot-anim -no-snapshot-save
+   ```
+2. Keep the screen awake and clear apps that cover it:
+   ```
+   adb shell svc power stayon true
+   adb shell input keyevent 224
+   ```
+3. Install and open the app:
+   ```
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   adb shell am start -n com.findtrack.app/com.findtrack.app.MainActivity
+   ```
+4. Tap **Continue without an account**. The **Access** step must appear.
+   Continue must not jump to Home.
+5. Read the text on Welcome, Account and Access. Check that no word is cut.
+6. Make a screenshot with a small screen size, so the file stays readable:
+   ```
+   adb shell wm size 540x1200
+   adb exec-out screencap -p > shot.png
+   adb shell wm size reset
+   ```
+7. Clear the app data to see the flow again:
+   ```
+   adb shell pm clear com.findtrack.app
+   ```
 
 ## 9. Known limitations
 

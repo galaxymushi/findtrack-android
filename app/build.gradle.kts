@@ -32,8 +32,8 @@ android {
         applicationId = "com.findtrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.5.5"
+        versionCode = 15
+        versionName = "1.5.6"
         vectorDrawables.useSupportLibrary = true
 
         // Injected into AndroidManifest as ${MAPS_API_KEY}. Empty is allowed —

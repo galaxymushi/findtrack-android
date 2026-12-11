@@ -9,6 +9,7 @@ import com.clerk.api.signup.SignUp
 import com.clerk.api.signup.attemptVerification
 import com.clerk.api.signup.prepareVerification
 import com.clerk.api.user.User
+import com.clerk.api.user.delete
 import com.findtrack.app.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,9 @@ sealed interface AuthOutcome {
     /** The step failed. [message] is safe to show to the user. */
     data class Failed(val message: String) : AuthOutcome
 }
+
+/** Result of an account deletion request. */
+data class DeleteResult(val ok: Boolean, val message: String? = null)
 
 /**
  * Clerk account handling: email + password sign-up with an email code, and
@@ -160,6 +164,30 @@ class AuthRepository(private val context: Context) {
     suspend fun signOut() {
         if (!configured) return
         runCatching { Clerk.auth.signOut() }
+    }
+
+    /**
+     * Deletes the signed-in Clerk account. Store rules need this inside the app,
+     * so a user never has to write an email to remove the account.
+     *
+     * The cloud rows are removed by the caller before this call, because the
+     * session is no longer valid after the account is gone.
+     */
+    suspend fun deleteAccount(): DeleteResult {
+        if (!configured) return DeleteResult(false, NOT_SET_UP)
+        val user = Clerk.user ?: return DeleteResult(false, "Sign in first.")
+        return try {
+            when (val result = user.delete()) {
+                is ClerkResult.Success -> {
+                    runCatching { Clerk.auth.signOut() }
+                    DeleteResult(true)
+                }
+
+                is ClerkResult.Failure -> DeleteResult(false, result.userMessage())
+            }
+        } catch (t: Throwable) {
+            DeleteResult(false, t.message ?: NETWORK_ERROR)
+        }
     }
 
     /** Activates the new session so [user] updates at once. */

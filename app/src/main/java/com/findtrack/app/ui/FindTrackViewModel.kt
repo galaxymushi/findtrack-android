@@ -590,6 +590,28 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
         _authError.value = null
     }
 
+    /**
+     * Deletes the account and its cloud rows, then shows the account step again.
+     * Devices and history that live on this phone are kept.
+     */
+    fun deleteAccount(onDone: (Boolean, String?) -> Unit = { _, _ -> }) {
+        if (_authBusy.value) return
+        _authError.value = null
+        viewModelScope.launch {
+            _authBusy.value = true
+            graph.cloud.deleteCloudData()
+            val result = graph.auth.deleteAccount()
+            if (result.ok) {
+                prefs.setWelcomeSeen(true)
+                prefs.setOnboardingDone(false)
+            } else {
+                _authError.value = result.message
+            }
+            _authBusy.value = false
+            onDone(result.ok, result.message)
+        }
+    }
+
     /** Sign out and show the account step again. */
     fun signOutAccount() {
         viewModelScope.launch {

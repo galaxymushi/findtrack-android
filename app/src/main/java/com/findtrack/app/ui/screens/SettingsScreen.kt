@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhonelinkRing
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Sensors
@@ -114,6 +115,7 @@ fun SettingsScreen(
 
     var scanDialogOpen by remember { mutableStateOf(false) }
     var themeDialogOpen by remember { mutableStateOf(false) }
+    var deleteDialogOpen by remember { mutableStateOf(false) }
 
     // Advertising is a separate permission on Android 12+; ask only when the
     // user turns the switch on.
@@ -210,7 +212,73 @@ fun SettingsScreen(
                         }
                     }
                 }
+                if (accountEmail != null) {
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { deleteDialogOpen = true }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBubble(Icons.Outlined.PersonRemove, tint = DangerRed)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Text(
+                                text = "Delete account",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = DangerRed
+                            )
+                            Text(
+                                text = "Removes your account and its cloud rows. This cannot be undone.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
             }
+        }
+
+        if (deleteDialogOpen) {
+            AlertDialog(
+                onDismissRequest = { deleteDialogOpen = false },
+                title = { Text("Delete your account?") },
+                text = {
+                    Text(
+                        "FindTrack removes your account and the rows saved in the cloud. " +
+                            "Devices, places and settings on this phone stay. You cannot undo this."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            deleteDialogOpen = false
+                            vm.deleteAccount { ok, message ->
+                                Toast.makeText(
+                                    context,
+                                    if (ok) {
+                                        "Your account was deleted"
+                                    } else {
+                                        message ?: "Could not delete the account"
+                                    },
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    ) {
+                        Text("Delete", color = DangerRed)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteDialogOpen = false }) {
+                        Text("Keep account")
+                    }
+                }
+            )
         }
 
         // ---------------------------------------------------- appearance

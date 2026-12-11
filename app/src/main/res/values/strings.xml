@@ -20,12 +20,12 @@
     <string name="welcome_skip">Skip</string>
     <string name="welcome_next">Continue</string>
     <string name="welcome_start">Get started</string>
-    <string name="welcome_title_1">Find what matters, fast</string>
-    <string name="welcome_body_1">FindTrack listens for nearby Bluetooth devices and shows how close they are — no internet needed.</string>
-    <string name="welcome_title_2">Your phone and devices, clearly apart</string>
-    <string name="welcome_body_2">The blue dot is you. Green pins are your Bluetooth devices. Tap a pin to see its details.</string>
-    <string name="welcome_title_3">Private and offline</string>
-    <string name="welcome_body_3">Everything stays on this phone. No account, no cloud, no tracking — the app even works in airplane mode.</string>
+    <string name="welcome_title_1">Find your devices fast</string>
+    <string name="welcome_body_1">FindTrack finds Bluetooth devices near you and shows how close each one is. No internet needed.</string>
+    <string name="welcome_title_2">Know your phone from your devices</string>
+    <string name="welcome_body_2">The blue dot is this phone. Green pins are your devices. Tap a pin to see more.</string>
+    <string name="welcome_title_3">Private by default</string>
+    <string name="welcome_body_3">Scans and places stay on this phone. An account is optional, and the app works in airplane mode.</string>
 
     <!-- Map legend -->
     <string name="map_you">You</string>

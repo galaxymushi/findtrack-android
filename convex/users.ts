@@ -38,6 +38,35 @@ export const upsert = mutation({
   },
 });
 
+// Deletes the signed-in user's profile row and all saved device rows.
+// The app calls this just before it deletes the Clerk account.
+export const remove = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not signed in");
+
+    const devices = await ctx.db
+      .query("devices")
+      .withIndex("by_token", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .collect();
+
+    for (const row of devices) await ctx.db.delete(row._id);
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_token", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    if (user) await ctx.db.delete(user._id);
+    return devices.length;
+  },
+});
+
 // The signed-in user's profile, for account screens.
 export const me = query({
   args: {},
