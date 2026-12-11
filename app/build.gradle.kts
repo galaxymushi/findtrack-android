@@ -8,53 +8,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Google Maps API key is read from local.properties (never committed to source).
-// Add a line like:  maps.api.key=AIza...   to android/local.properties
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val mapsApiKey: String = localProps.getProperty("maps.api.key", "")
 
-// Cloud accounts. Both keys are optional: with an empty key the app runs in
-// offline mode and the welcome flow offers "Continue without an account".
-// Get the Clerk key from https://dashboard.clerk.com (API keys, pk_test_…) and
-// the Convex URL from `npx convex dev` (it ends with .convex.cloud).
-val clerkPublishableKey: String = localProps.getProperty("clerk.publishable.key", "")
-val convexDeploymentUrl: String = localProps.getProperty("convex.deployment.url", "")
-
 android {
     namespace = "com.findtrack.app"
-    // Clerk needs API 36 to compile. targetSdk stays 35 for Play.
     compileSdk = 36
 
     defaultConfig {
         applicationId = "com.findtrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.5.6"
+        versionCode = 16
+        versionName = "1.5.7"
         vectorDrawables.useSupportLibrary = true
 
-        // Injected into AndroidManifest as ${MAPS_API_KEY}. Empty is allowed —
-        // the app falls back to its offline stylized map when no key is present.
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
-        buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"$clerkPublishableKey\"")
-        buildConfigField("String", "CONVEX_DEPLOYMENT_URL", "\"$convexDeploymentUrl\"")
         // The GitHub build can download and install its own new APK. The Play
         // build must not: Play updates the app itself. See buildTypes below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }
 
     signingConfigs {
-        // The upload key is kept OUTSIDE the repository. Its path and passwords
-        // live in local.properties (git-ignored):
-        //   upload.keystore.path=/home/you/.findtrack-upload/upload-keystore.jks
-        //   upload.keystore.password=...
-        //   upload.keystore.alias=findtrack
-        //   upload.keystore.keyPassword=...
-        // Keep a backup of the keystore. Without it you cannot update the app.
         val uploadPath = localProps.getProperty("upload.keystore.path")
         val uploadKeystore = uploadPath?.let { rootProject.file(it) }
         if (uploadKeystore != null && uploadKeystore.exists()) {
@@ -84,9 +63,6 @@ android {
             buildConfigField("boolean", "SELF_UPDATE", "true")
         }
 
-        // Build for Google Play: same code, but no self-update. The Play build
-        // leaves out the "install packages" permission too, because only the
-        // GitHub build downloads APKs.
         create("play") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
@@ -165,14 +141,7 @@ dependencies {
     // Preferences (demo mode, sound feedback)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    // Accounts: Clerk signs users in, Convex stores their profile and devices.
-    implementation("com.clerk:clerk-android-api:1.5.1")
-    implementation("com.clerk:clerk-convex-kotlin:0.16.0")
-    implementation("dev.convex:android-convexmobile:0.9.0@aar") {
-        isTransitive = true
-    }
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-
+    // No accounts and no cloud sync. All user data stays on the phone.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

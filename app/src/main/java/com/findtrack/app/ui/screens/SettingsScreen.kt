@@ -161,7 +161,7 @@ fun SettingsScreen(
                         )
                         Text(
                             text = when {
-                                accountEmail != null -> "Signed in with Clerk"
+                                accountEmail != null -> "Using FindTrack on this phone"
                                 vm.authConfigured -> "Not signed in"
                                 else -> "Cloud accounts are off in this build"
                             },

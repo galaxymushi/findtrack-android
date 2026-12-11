@@ -116,7 +116,7 @@ fun WelcomeScreen(vm: FindTrackViewModel, onFinish: () -> Unit) {
 
     var step by remember(welcomeSeen) {
         mutableStateOf(
-            if (welcomeSeen == true) OnboardingStep.ACCOUNT else OnboardingStep.WELCOME
+            OnboardingStep.WELCOME
         )
     }
     var signInMode by rememberSaveable { mutableStateOf(false) }

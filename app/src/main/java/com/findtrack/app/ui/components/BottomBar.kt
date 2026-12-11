@@ -73,9 +73,10 @@ fun FindTrackBottomBar(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
+                        .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(tab) }
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .padding(horizontal = 8.dp, vertical = 10.dp)
                 ) {
                     Icon(
                         imageVector = iconFor(tab),

@@ -99,23 +99,25 @@ private fun MainNav(vm: FindTrackViewModel) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            val tab = when (currentBackStackEntry?.destination?.route) {
-                "home" -> AppTab.HOME
-                "devices" -> AppTab.DEVICES
-                "map", "tracking" -> AppTab.MAP
-                "device" -> AppTab.MAP
-                "history" -> AppTab.HISTORY
+            val route = currentBackStackEntry?.destination?.route
+            val tab = when {
+                route == AppTab.HOME.route -> AppTab.HOME
+                route == AppTab.DEVICES.route -> AppTab.DEVICES
+                route == AppTab.MAP.route || route == "tracking" || route == "device/{address}" -> AppTab.MAP
+                route == AppTab.HISTORY.route -> AppTab.HISTORY
                 else -> AppTab.HOME
             }
             FindTrackBottomBar(
                 selected = tab,
                 onSelect = { selected ->
-                    navController.navigate(selected.route) {
-                        launchSingleTop = true
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+                    if (route != selected.route) {
+                        navController.navigate(selected.route) {
+                            launchSingleTop = true
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            restoreState = true
                         }
-                        restoreState = true
                     }
                 }
             )
