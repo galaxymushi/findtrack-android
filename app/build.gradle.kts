@@ -23,8 +23,8 @@ android {
         applicationId = "com.findtrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.5.0"
+        versionCode = 10
+        versionName = "1.5.1"
         vectorDrawables.useSupportLibrary = true
 
         // Injected into AndroidManifest as ${MAPS_API_KEY}. Empty is allowed —
@@ -124,6 +124,9 @@ dependencies {
     // Google Maps (real map tiles when an API key is configured) + Compose map
     implementation("com.google.android.gms:play-services-maps:18.2.0")
     implementation("com.google.maps.android:maps-compose:4.3.3")
+    // OpenStreetMap street tiles, used when no Google Maps key is set.
+    // No API key and no account are needed.
+    implementation("org.osmdroid:osmdroid-android:6.1.18")
     // High-accuracy fused location provider (Google Play services)
     implementation("com.google.android.gms:play-services-location:21.3.0")
 

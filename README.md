@@ -178,11 +178,16 @@ announced at most once.
 | Build | Gradle 8.14.3, AGP 8.7.3, JDK 17 target |
 
 **Compatibility:** minSdk 26 (Android 8.0) → targetSdk/compileSdk 35 (Android 15).
-Version 1.4.1. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
+Version 1.5.1. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
 
-### Google Maps setup (2 minutes, optional but recommended)
-The app ships map-ready: with an API key it shows **real Google Maps with your true
-location**; without one it uses the built-in offline map. To enable Google Maps:
+### Maps
+Every phone shows **real street maps** out of the box. The app uses
+**OpenStreetMap** tiles by default — no API key, no account, no billing. Tiles are
+cached on disk, so places you opened once still draw when the phone is offline.
+When the phone has no network at all, an offline map drawing is used.
+
+### Google Maps setup (optional)
+If you prefer Google Maps, add an API key and the app uses Google tiles instead.
 1. Open [Google Cloud Console](https://console.cloud.google.com/) → create a project.
 2. **APIs & Services → Library** → enable **"Maps SDK for Android"**.
 3. **APIs & Services → Credentials → Create credentials → API key**.
@@ -206,9 +211,8 @@ gradlew assembleDebug       # debug APK
 gradlew testDebugUnitTest   # unit tests
 gradlew assembleRelease     # signed release APK (after keystore exists)
 ```
-No backend setup is required — FindTrack stores everything on-device. The only
-optional credential is the Google Maps API key (§4); without it the app uses the
-offline map and still records GPS coordinates for History.
+No backend setup is required — FindTrack stores everything on-device. Maps work
+with no credential (OpenStreetMap); a Google Maps API key (§4) is optional.
 
 ---
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.findtrack.app.BuildConfig
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -32,8 +33,10 @@ import com.google.maps.android.compose.rememberCameraPositionState
  *   1) If a Google Maps API key is configured (local.properties → maps.api.key),
  *      a real Google Map is shown with the user's actual location and true
  *      device markers (last-known GPS fix when available).
- *   2) Without a key, the offline stylized vector map is used so the app remains
- *      fully functional with zero configuration.
+ *   2) Without a key, real OpenStreetMap street tiles are shown (no key, no
+ *      account).
+ *   3) With no network at all, the offline stylized vector map is used so the
+ *      app stays usable.
  *
  * Only devices with a recorded GPS fix get a marker: a BLE scan yields a
  * distance estimate, never a direction, so plotting a "device position" from
@@ -170,6 +173,27 @@ fun DeviceMapView(
                 )
             }
         }
+        return
+    }
+
+    // No Google Maps key: show real OpenStreetMap streets (no key needed).
+    // Only when the phone has no network do we use the offline drawing.
+    val context = LocalContext.current
+    val online = remember { hasNetwork(context) }
+    if (online) {
+        OsmStreetMap(
+            pins = pins,
+            modifier = modifier,
+            zoom = zoom,
+            showControls = showControls,
+            showLegend = showLegend,
+            userLocation = userLocation,
+            focus = focus,
+            onPinTap = onPinTap,
+            onZoomIn = onZoomIn,
+            onZoomOut = onZoomOut,
+            onRecenter = onRecenter
+        )
         return
     }
 
