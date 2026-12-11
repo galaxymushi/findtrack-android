@@ -16,6 +16,7 @@ import com.findtrack.app.ble.ScanProfile
 import com.findtrack.app.ble.TrackedDevice
 import com.findtrack.app.ble.TrackingController
 import com.findtrack.app.ble.TrackingState
+import com.findtrack.app.data.AuthOutcome
 import com.findtrack.app.data.HistoryDao
 import com.findtrack.app.data.HistoryEntity
 import com.findtrack.app.data.SavedDeviceEntity
@@ -226,6 +227,35 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
     val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // ------------------------------------------------------------- account
+
+    /** True when a Clerk publishable key is in the build. */
+    val authConfigured: Boolean = graph.auth.configured
+
+    /** True when a Convex deployment URL is in the build. */
+    val cloudConfigured: Boolean = graph.cloud.configured
+
+    /** The first welcome page shows only once; sign-out returns to the account step. */
+    val welcomeSeen: StateFlow<Boolean?> = prefs.welcomeSeen
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val signedIn: StateFlow<Boolean> = graph.auth.user
+        .map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val accountEmail: StateFlow<String?> = graph.auth.emailFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _authBusy = MutableStateFlow(false)
+    val authBusy: StateFlow<Boolean> = _authBusy.asStateFlow()
+
+    private val _authError = MutableStateFlow<String?>(null)
+    val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    /** True after Clerk sent the email code; the UI asks for the code. */
+    private val _authNeedsCode = MutableStateFlow(false)
+    val authNeedsCode: StateFlow<Boolean> = _authNeedsCode.asStateFlow()
+
     /** Rolling RSSI readings per device, newest last (used by sparklines). */
     private val _signalHistory = MutableStateFlow<Map<String, List<Int>>>(emptyMap())
     val signalHistory: StateFlow<Map<String, List<Int>>> = _signalHistory.asStateFlow()
@@ -331,6 +361,21 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             delay(2_500)
             if (prefs.onboardingDone.first()) checkForUpdates(notify = true)
+        }
+
+        // Keep the user's saved devices in Convex while they are signed in.
+        if (graph.cloud.configured) {
+            viewModelScope.launch {
+                combine(graph.auth.user, deviceDao.observeSaved()) { user, saved ->
+                    (user != null) to saved
+                }.debounce(4_000).collect { (signedInNow, saved) ->
+                    if (signedInNow) {
+                        graph.cloud.saveDevices(
+                            saved.map { it.address to (it.customName ?: it.name) }
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -473,7 +518,108 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun showOnboardingAgain() {
-        viewModelScope.launch { prefs.setOnboardingDone(false) }
+        viewModelScope.launch {
+            prefs.setWelcomeSeen(false)
+            prefs.setOnboardingDone(false)
+        }
+    }
+
+    // ------------------------------------------------------------- account
+
+    fun createAccount(email: String, password: String) {
+        if (_authBusy.value) return
+        _authError.value = null
+        viewModelScope.launch {
+            _authBusy.value = true
+            when (val outcome = graph.auth.signUp(email.trim(), password)) {
+                AuthOutcome.SignedIn -> onSignedIn(email)
+                AuthOutcome.CodeSent -> _authNeedsCode.value = true
+                is AuthOutcome.Failed -> _authError.value = outcome.message
+            }
+            _authBusy.value = false
+        }
+    }
+
+    fun verifyEmailCode(code: String) {
+        if (_authBusy.value) return
+        _authError.value = null
+        viewModelScope.launch {
+            _authBusy.value = true
+            when (val outcome = graph.auth.verifyEmailCode(code)) {
+                AuthOutcome.SignedIn -> {
+                    _authNeedsCode.value = false
+                    onSignedIn(graph.auth.email)
+                }
+                AuthOutcome.CodeSent -> _authError.value = "Code sent again. Check your email."
+                is AuthOutcome.Failed -> _authError.value = outcome.message
+            }
+            _authBusy.value = false
+        }
+    }
+
+    fun resendEmailCode() {
+        viewModelScope.launch {
+            _authError.value = null
+            when (val outcome = graph.auth.resendCode()) {
+                is AuthOutcome.Failed -> _authError.value = outcome.message
+                else -> _authError.value = "Code sent again. Check your email."
+            }
+        }
+    }
+
+    fun signInAccount(email: String, password: String) {
+        if (_authBusy.value) return
+        _authError.value = null
+        viewModelScope.launch {
+            _authBusy.value = true
+            when (val outcome = graph.auth.signIn(email.trim(), password)) {
+                AuthOutcome.SignedIn -> onSignedIn(email)
+                AuthOutcome.CodeSent -> _authNeedsCode.value = true
+                is AuthOutcome.Failed -> _authError.value = outcome.message
+            }
+            _authBusy.value = false
+        }
+    }
+
+    fun resetAuthFlow() {
+        _authNeedsCode.value = false
+        _authError.value = null
+    }
+
+    fun clearAuthError() {
+        _authError.value = null
+    }
+
+    /** Sign out and show the account step again. */
+    fun signOutAccount() {
+        viewModelScope.launch {
+            graph.auth.signOut()
+            prefs.setWelcomeSeen(true)
+            prefs.setOnboardingDone(false)
+        }
+    }
+
+    fun markWelcomeSeen() {
+        viewModelScope.launch { prefs.setWelcomeSeen(true) }
+    }
+
+    fun finishOnboarding() {
+        viewModelScope.launch {
+            prefs.setWelcomeSeen(true)
+            prefs.setOnboardingDone(true)
+        }
+    }
+
+    private fun onSignedIn(email: String?) {
+        _authNeedsCode.value = false
+        _authError.value = null
+        if (graph.cloud.configured) {
+            viewModelScope.launch {
+                graph.cloud.saveProfile(email, null)
+                val saved = deviceDao.observeSaved().first()
+                graph.cloud.saveDevices(saved.map { it.address to (it.customName ?: it.name) })
+            }
+        }
     }
 
     // ------------------------------------------------------------ updates

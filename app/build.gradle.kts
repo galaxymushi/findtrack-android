@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // Google Maps API key is read from local.properties (never committed to source).
@@ -15,22 +16,32 @@ val localProps = Properties().apply {
 }
 val mapsApiKey: String = localProps.getProperty("maps.api.key", "")
 
+// Cloud accounts. Both keys are optional: with an empty key the app runs in
+// offline mode and the welcome flow offers "Continue without an account".
+// Get the Clerk key from https://dashboard.clerk.com (API keys, pk_test_…) and
+// the Convex URL from `npx convex dev` (it ends with .convex.cloud).
+val clerkPublishableKey: String = localProps.getProperty("clerk.publishable.key", "")
+val convexDeploymentUrl: String = localProps.getProperty("convex.deployment.url", "")
+
 android {
     namespace = "com.findtrack.app"
-    compileSdk = 35
+    // Clerk needs API 36 to compile. targetSdk stays 35 for Play.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.findtrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.5.4"
+        versionCode = 14
+        versionName = "1.5.5"
         vectorDrawables.useSupportLibrary = true
 
         // Injected into AndroidManifest as ${MAPS_API_KEY}. Empty is allowed —
         // the app falls back to its offline stylized map when no key is present.
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+        buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"$clerkPublishableKey\"")
+        buildConfigField("String", "CONVEX_DEPLOYMENT_URL", "\"$convexDeploymentUrl\"")
         // The GitHub build can download and install its own new APK. The Play
         // build must not: Play updates the app itself. See buildTypes below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
@@ -88,10 +99,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -105,6 +112,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -136,9 +149,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.1")
 
     // Persistence: saved devices + location history (offline-first, no cloud)
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
 
     // Google Maps (real map tiles when an API key is configured) + Compose map
     implementation("com.google.android.gms:play-services-maps:18.2.0")
@@ -151,6 +164,14 @@ dependencies {
 
     // Preferences (demo mode, sound feedback)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    // Accounts: Clerk signs users in, Convex stores their profile and devices.
+    implementation("com.clerk:clerk-android-api:1.5.1")
+    implementation("com.clerk:clerk-convex-kotlin:0.16.0")
+    implementation("dev.convex:android-convexmobile:0.9.0@aar") {
+        isTransitive = true
+    }
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 

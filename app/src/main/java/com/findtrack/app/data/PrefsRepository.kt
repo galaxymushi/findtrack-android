@@ -20,6 +20,7 @@ class PrefsRepository(private val context: Context) {
         val DEMO_MODE = booleanPreferencesKey("demo_mode")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val WELCOME_SEEN = booleanPreferencesKey("welcome_seen")
         val LAST_NOTIFIED_VERSION = stringPreferencesKey("last_notified_version")
         val SCAN_PROFILE = stringPreferencesKey("scan_profile")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -36,6 +37,9 @@ class PrefsRepository(private val context: Context) {
 
     /** True once the user has finished (or skipped) the welcome screen. */
     val onboardingDone: Flow<Boolean> = context.settingsStore.data.map { it[Keys.ONBOARDING_DONE] ?: false }
+
+    /** True once the user has seen the first welcome page (it is not shown twice). */
+    val welcomeSeen: Flow<Boolean> = context.settingsStore.data.map { it[Keys.WELCOME_SEEN] ?: false }
 
     /** Version we last raised an "update available" notification for. */
     val lastNotifiedVersion: Flow<String?> = context.settingsStore.data.map { it[Keys.LAST_NOTIFIED_VERSION] }
@@ -91,6 +95,10 @@ class PrefsRepository(private val context: Context) {
 
     suspend fun setOnboardingDone(done: Boolean) {
         context.settingsStore.edit { it[Keys.ONBOARDING_DONE] = done }
+    }
+
+    suspend fun setWelcomeSeen(seen: Boolean) {
+        context.settingsStore.edit { it[Keys.WELCOME_SEEN] = seen }
     }
 
     suspend fun setLastNotifiedVersion(version: String) {

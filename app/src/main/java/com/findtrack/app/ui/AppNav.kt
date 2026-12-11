@@ -25,9 +25,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.findtrack.app.ui.components.AppTab
 import com.findtrack.app.ui.components.FindTrackBottomBar
 import com.findtrack.app.ui.screens.DeviceDetailScreen
@@ -42,31 +42,31 @@ import com.findtrack.app.ui.screens.WelcomeScreen
 import com.findtrack.app.ui.theme.PageBg
 
 /**
- * App navigation: the design's four tabs plus pushed screens (device detail,
- * tracking, settings). The bottom bar persists across all of them, exactly
- * like the approved mockups.
+ * App root. The first-run flow (welcome, account, permissions) comes before the
+ * main tabs. A null onboarding value means DataStore is still loading — a plain
+ * backdrop is drawn so the welcome screen never flashes for returning users.
  */
 @Composable
 fun AppNav() {
     val vm: FindTrackViewModel = viewModel()
+    val onboardingDone by vm.onboardingDone.collectAsStateWithLifecycle()
+
+    when (onboardingDone) {
+        null -> Box(modifier = Modifier.fillMaxSize().background(PageBg))
+        false -> WelcomeScreen(vm = vm, onFinish = { })
+        true -> MainNav(vm)
+    }
+}
+
+/**
+ * The design's four tabs plus pushed screens (device detail, tracking,
+ * settings). The bottom bar persists across all of them, exactly like the
+ * approved mockups.
+ */
+@Composable
+private fun MainNav(vm: FindTrackViewModel) {
     val navController = rememberNavController()
     val context = LocalContext.current
-
-    // First launch: show the welcome flow before the main scaffold.
-    // A null value means DataStore is still loading — render a plain backdrop
-    // so the welcome screen never flashes for returning users.
-    val onboardingDone by vm.onboardingDone.collectAsStateWithLifecycle()
-    when (onboardingDone) {
-        null -> {
-            Box(modifier = Modifier.fillMaxSize().background(PageBg))
-            return
-        }
-        false -> {
-            WelcomeScreen(onFinish = { vm.completeOnboarding() })
-            return
-        }
-        true -> Unit
-    }
 
     // Bumped whenever permissions may have changed (resume from settings,
     // after a launcher result) so screens refresh their permission state.

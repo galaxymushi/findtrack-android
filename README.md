@@ -6,7 +6,8 @@ FindTrack is a Bluetooth Low Energy (BLE) device-finding app built to the approv
 design mockups (green/white identity, bottom navigation: Home · Devices · Map · History).
 It scans for nearby Bluetooth devices, estimates their distance from signal strength,
 tracks them live with a persistent notification, and remembers where they were last seen —
-fully offline, with **no accounts and no servers**. The only optional server use is the
+fully offline. A short welcome flow lets people create an account (Clerk sign-in, Convex
+cloud sync), or skip it and use the app on-device only. The only other server use is the
 Google Maps tile layer (API key) and the GitHub Releases update check.
 
 ---
@@ -61,9 +62,19 @@ adb shell am start -n com.findtrack.app/com.findtrack.app.MainActivity
 ```
 
 ### First launch
-A three-page welcome flow introduces scanning, the map markers and the
-offline/privacy model (skippable; replayable from **Settings → Show welcome
-screen again**). FindTrack then asks for the permissions it needs and explains why:
+A welcome flow introduces the app, then asks for an account, then for permissions
+(replayable from **Settings → Show welcome screen again**).
+
+**1. Welcome** — what FindTrack does, with the promise that scanning stays on the phone.
+
+**2. Account (optional)** — email + password sign-up with an emailed 6-digit code, or
+sign in to an existing account. The step requires ticking **age 16+**, **Terms** and
+**Privacy** (both open in a dialog). With no Clerk key in the build, the step shows
+**Continue without an account** and the app runs fully offline.
+
+**3. Access** — explains each permission before the system dialog appears.
+
+FindTrack then asks for the permissions it needs and explains why:
 - **Bluetooth (Scan/Connect)** — to discover nearby devices (Android 12+)
 - **Location** — to remember *where* your devices were last seen (History)
 - **Notifications** — to show the ongoing tracking notification (Android 13+)
@@ -111,7 +122,7 @@ announced at most once.
   device summary card and "Last seen location" from History.
 - **History** — chronological device sightings with place, time and RSSI pill,
   tap → device detail, clear-history with confirmation, info card.
-- **Settings** — permission status + fix buttons, Bluetooth state, **scan speed**
+- **Settings** — **Account** (email, cloud sync state, sign out), permission status + fix buttons, Bluetooth state, **scan speed**
   (Fast / Balanced / Battery saver), **Demo mode** switch, proximity sound switch,
   replay welcome, **check for updates**, **export history (CSV)**, clear history,
   about.
@@ -157,6 +168,10 @@ announced at most once.
   (green/amber/red). A legend is shown on both maps.
 - **Localized UI** — notification and app-level strings, welcome flow and time
   formatting switch to **Kiswahili** when the phone language is Swahili.
+- **Accounts (optional)** — **Clerk** for sign-up, email-code verification and sign-in;
+  **Convex** for cloud sync of the profile row and the saved device list. Every cloud
+  call is best effort and wrapped, so an offline phone keeps every feature. No key set
+  means no cloud code runs at all.
 - **Security/privacy** — data stays on device; cloud backup is disabled
   (`allowBackup="false"`); `neverForLocation` BLE flag; no secrets in the APK.
 
@@ -166,19 +181,22 @@ announced at most once.
 
 | Layer | Choice |
 |---|---|
-| Language | Kotlin 2.0.21 |
+| Language | Kotlin 2.4.21 |
 | UI | Jetpack Compose (BOM 2024.09.03), Material 3, **Inter** typeface (bundled) |
 | Maps | **Google Maps SDK for Android** (real tiles when API key configured) + offline stylized vector map fallback |
 | Location | **FusedLocationProvider** (Google Play services) with LocationManager fallback |
 | Navigation | Navigation-Compose 2.8.1 |
 | Async | Kotlin coroutines + Flow |
-| Storage | Room 2.6.1 (KSP), DataStore Preferences |
+| Storage | Room 2.8.5 (KSP), DataStore Preferences |
+| Accounts | Clerk Android SDK 1.5.1 (email + password, email code) |
+| Cloud | Convex Mobile 0.9.0 + clerk-convex-kotlin 0.16.0 |
 | Bluetooth | Android BLE APIs (`BluetoothLeScanner`) |
 | Background | Foreground `Service`, type `connectedDevice` |
-| Build | Gradle 8.14.3, AGP 8.7.3, JDK 17 target |
+| Build | Gradle 8.14.3, AGP 8.12.0, KSP 2.3.15, JDK 17 target |
 
-**Compatibility:** minSdk 26 (Android 8.0) → targetSdk/compileSdk 35 (Android 15).
-Version 1.5.1. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
+**Compatibility:** minSdk 26 (Android 8.0) → targetSdk 35 (Android 15), compileSdk 36
+(needed by the Clerk SDK).
+Version 1.5.5. Phone, foldable and tablet layouts are responsive; the light design identity is kept in both system themes.
 
 ### Maps
 Every phone shows **real street maps** out of the box. The app uses
@@ -203,6 +221,34 @@ If you prefer Google Maps, add an API key and the app uses Google tiles instead.
 
 ---
 
+### Accounts setup (Clerk + Convex, optional)
+The build has no keys by default, so the app runs offline and the account step can be
+skipped. To turn accounts on:
+
+1. Create a Clerk application at <https://dashboard.clerk.com>. Enable
+   **Email + Password** and **Email verification code**.
+2. Copy the **Publishable key** (`pk_test_…` or `pk_live_…`) into
+   `android/local.properties` (or the repo root `local.properties` if you build from there):
+   ```properties
+   clerk.publishable.key=pk_test_...
+   ```
+3. Create a Convex project and deploy the backend in `convex/`:
+   ```
+   npx convex dev
+   npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-app.clerk.accounts.dev
+   ```
+4. Add the deployment URL to the same `local.properties`:
+   ```properties
+   convex.deployment.url=https://your-deployment.convex.cloud
+   ```
+5. Rebuild. Settings → Account shows the signed-in email and **Synced** when the
+   cloud calls succeed.
+
+Both values reach the app through `BuildConfig`, so they never sit in source code.
+`local.properties` is git-ignored.
+
+---
+
 ## 5. Building from source
 
 ```
@@ -213,7 +259,8 @@ gradlew assembleRelease     # signed release APK (for GitHub downloads)
 gradlew bundlePlay          # signed AAB for Google Play (no self-update)
 ```
 No backend setup is required — FindTrack stores everything on-device. Maps work
-with no credential (OpenStreetMap); a Google Maps API key (§4) is optional.
+with no credential (OpenStreetMap); a Google Maps API key (§4) is optional, and so
+are the Clerk/Convex account keys (§4).
 
 ---
 
@@ -264,7 +311,11 @@ channel.
 - Unit tests: distance model, signal levels, device classification, time/place
   formatting, bearing stability, version comparison, CSV escaping/naming —
   `gradlew testDebugUnitTest` (28 tests).
-- Build verification: `assembleDebug` / `assembleRelease` compile clean.
+- Build verification: `assembleDebug`, `assembleRelease`, `bundlePlay` and the unit
+  tests pass on 1.5.5.
+- Account flow was checked only in the no-key build (the account step offers
+  **Continue without an account**). Real sign-in and cloud sync need Clerk and Convex
+  keys from §4, which this build does not have.
 - On-device verification: installed and exercised on a running Android 34
   emulator (Pixel 6), including permission flow, all seven screens, demo mode,
   tracking session start/stop and history persistence (screenshots captured).

@@ -28,6 +28,12 @@ class AppGraph(context: Context) {
     val advertiser: com.findtrack.app.ble.PeerAdvertiser =
         com.findtrack.app.ble.PeerAdvertiser(appContext)
     val location: LocationRepository = LocationRepository(appContext)
+    /** Clerk accounts. Inert when no publishable key is configured. */
+    val auth: com.findtrack.app.data.AuthRepository =
+        com.findtrack.app.data.AuthRepository(appContext)
+    /** Convex database sync for the signed-in user and their devices. */
+    val cloud: com.findtrack.app.data.CloudSync =
+        com.findtrack.app.data.CloudSync(appContext)
     val database: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, AppDatabase.NAME)
             .addMigrations(AppDatabase.MIGRATION_1_2)
@@ -67,6 +73,8 @@ class FindTrackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graphInstance = AppGraph(this)
+        // Loads the cached Clerk session before the first screen is drawn.
+        graphInstance?.auth?.initialize()
         createTrackingChannel()
         createAlertsChannel()
         com.findtrack.app.update.UpdateInstaller.updateChannel(this)

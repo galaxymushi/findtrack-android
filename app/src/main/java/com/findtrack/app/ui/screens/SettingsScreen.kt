@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhonelinkRing
@@ -108,6 +110,7 @@ fun SettingsScreen(
     val outOfRangeAlerts by vm.outOfRangeAlerts.collectAsStateWithLifecycle()
     val leftBehindAlerts by vm.leftBehindAlerts.collectAsStateWithLifecycle()
     val peerVisible by vm.peerVisible.collectAsStateWithLifecycle()
+    val accountEmail by vm.accountEmail.collectAsStateWithLifecycle()
 
     var scanDialogOpen by remember { mutableStateOf(false) }
     var themeDialogOpen by remember { mutableStateOf(false) }
@@ -132,6 +135,83 @@ fun SettingsScreen(
     ) {
         BackTopBar(title = "Settings", onBack = onBack)
         Spacer(modifier = Modifier.height(4.dp))
+
+        // ------------------------------------------------------- account
+        SectionLabel("Account")
+        SectionCard {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIconBubble(Icons.Outlined.AccountCircle)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = accountEmail ?: "Offline mode",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = when {
+                                accountEmail != null -> "Signed in with Clerk"
+                                vm.authConfigured -> "Not signed in"
+                                else -> "Cloud accounts are off in this build"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                    if (accountEmail != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(GreenBadgeBg)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Synced",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GreenTextAccent
+                            )
+                        }
+                    }
+                }
+                if (accountEmail != null) {
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.signOutAccount() }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBubble(Icons.Outlined.Logout, tint = DangerRed)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Text(
+                                text = "Sign out",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Saved devices stay on this phone",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         // ---------------------------------------------------- appearance
         SectionLabel("Appearance")
@@ -616,7 +696,7 @@ fun SettingsScreen(
                         )
                         Text(
                             text = "Find your devices. Stay connected.\n\n" +
-                                "• Everything is stored on this phone — no accounts, no cloud.\n" +
+                                "• Bluetooth scans, distances and places stay on this phone.\n" +
                                 "• Distance is estimated from Bluetooth signal strength (RSSI).\n" +
                                 "• Map positions are distance-accurate; bearings are illustrative.",
                             style = MaterialTheme.typography.bodyMedium,
