@@ -4,6 +4,7 @@ import com.findtrack.app.ble.LeftBehindWatch
 import com.findtrack.app.ble.PeerDetect
 import com.findtrack.app.data.HistoryEntity
 import com.findtrack.app.ui.theme.ThemeMode
+import com.findtrack.app.util.PositionPredictor
 import com.findtrack.app.util.groupHistory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +13,47 @@ import org.junit.Test
 
 /** Unit tests for the pure logic added with dark theme, alerts, peers and history groups. */
 class NewFeaturesTest {
+
+    @Test
+    fun predictKeepsDirectionAndUsesCurrentDistance() {
+        // Phone at Nairobi centre, device last seen 100 m north of it.
+        val phone = 1.2921 to 36.8219
+        val north = PositionPredictor.destination(phone.first, phone.second, 0.0, 100.0)
+        val predicted = PositionPredictor.predict(
+            phoneLat = phone.first,
+            phoneLon = phone.second,
+            lastLat = north.first,
+            lastLon = north.second,
+            distanceM = 10.0
+        )
+        assertTrue(predicted != null)
+        val p = predicted!!
+        // 10 m away now, in the same (north) direction.
+        val gap = PositionPredictor.distanceM(phone.first, phone.second, p.lat, p.lon)
+        assertEquals(10.0, gap, 0.5)
+        assertTrue(p.lat > phone.first)
+        assertEquals(8.0, p.accuracyM, 0.1)
+        assertFalse(p.fromLastFixOnly)
+    }
+
+    @Test
+    fun predictNeedsAPhoneFixOrALastFix() {
+        assertTrue(PositionPredictor.predict(1.0, 36.0, null, null, 5.0) == null)
+        val onlyLast = PositionPredictor.predict(null, null, 1.0, 36.0, 5.0)
+        assertTrue(onlyLast != null)
+        assertEquals(1.0, onlyLast!!.lat, 1e-9)
+        assertEquals(36.0, onlyLast.lon, 1e-9)
+        assertTrue(onlyLast.fromLastFixOnly)
+    }
+
+    @Test
+    fun bearingAndDestinationRoundTrip() {
+        val start = 1.2921 to 36.8219
+        val east = PositionPredictor.destination(start.first, start.second, 90.0, 50.0)
+        val bearing = PositionPredictor.bearingDeg(start.first, start.second, east.first, east.second)
+        assertEquals(90.0, bearing, 0.5)
+        assertEquals(50.0, PositionPredictor.distanceM(start.first, start.second, east.first, east.second), 0.5)
+    }
 
     @Test
     fun themeModeParsesKeysWithFallback() {

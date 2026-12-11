@@ -67,6 +67,7 @@ import com.findtrack.app.ui.theme.TextPrimary
 import com.findtrack.app.ui.theme.TextSecondary
 import com.findtrack.app.ui.theme.TextTertiary
 import com.findtrack.app.util.Directions
+import com.findtrack.app.util.PositionPredictor
 import com.findtrack.app.util.TimeFormat
 import com.google.android.gms.maps.model.LatLng
 
@@ -93,11 +94,15 @@ fun DeviceDetailScreen(
     val context = LocalContext.current
 
     val lastFix = latestFixes[address]
-    val deviceLatLng = lastFix?.let { f ->
-        val lat = f.lat
-        val lon = f.lon
-        if (lat != null && lon != null) LatLng(lat, lon) else null
-    }
+    // Likely current position: direction to the last fix, current distance.
+    val predicted = PositionPredictor.predict(
+        phoneLat = userLatLng?.latitude,
+        phoneLon = userLatLng?.longitude,
+        lastLat = lastFix?.lat,
+        lastLon = lastFix?.lon,
+        distanceM = device?.distanceM
+    )
+    val deviceLatLng = predicted?.let { LatLng(it.lat, it.lon) }
     val seenAt = device?.lastSeen ?: lastFix?.timestamp
 
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -180,8 +185,8 @@ fun DeviceDetailScreen(
                             distanceM = device.distanceM ?: 10.0,
                             selected = true,
                             rssi = device.rssi,
-                            lat = lastFix?.lat,
-                            lon = lastFix?.lon
+                            lat = predicted?.lat,
+                            lon = predicted?.lon
                         )
                     ),
                     modifier = Modifier.fillMaxSize(),

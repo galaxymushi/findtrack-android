@@ -47,6 +47,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.findtrack.app.ui.theme.TextPrimary
 import com.findtrack.app.ui.theme.TextSecondary
 import com.findtrack.app.ui.theme.TextTertiary
+import com.findtrack.app.util.PositionPredictor
 import com.findtrack.app.util.TimeFormat
 
 /**
@@ -99,11 +100,15 @@ fun FinderMapScreen(
         }
 
         val fix = latestFixes[device.address]
-        val deviceLatLng = fix?.let { f ->
-            val lat = f.lat
-            val lon = f.lon
-            if (lat != null && lon != null) LatLng(lat, lon) else null
-        }
+        // Likely current position: direction to the last fix, current distance.
+        val predicted = PositionPredictor.predict(
+            phoneLat = userLatLng?.latitude,
+            phoneLon = userLatLng?.longitude,
+            lastLat = fix?.lat,
+            lastLon = fix?.lon,
+            distanceM = device.distanceM
+        )
+        val deviceLatLng = predicted?.let { LatLng(it.lat, it.lon) }
         val seenAt = device.lastSeen ?: fix?.timestamp
 
         // ------------------------------------------------------ map
@@ -123,8 +128,8 @@ fun FinderMapScreen(
                         calloutTitle = device.name,
                         calloutSubtitle = seenAt?.let { "Last seen ${TimeFormat.relative(it)}" }
                             ?: "No GPS fix yet",
-                        lat = fix?.lat,
-                        lon = fix?.lon
+                        lat = predicted?.lat,
+                        lon = predicted?.lon
                     )
                 ),
                 modifier = Modifier.fillMaxSize(),

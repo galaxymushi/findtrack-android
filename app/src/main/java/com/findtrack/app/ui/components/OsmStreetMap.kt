@@ -99,6 +99,34 @@ fun OsmStreetMap(
         }
     }
 
+    // Blue dot for this phone.
+    val phoneMarker = remember {
+        val dot = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xFF2F6FED.toInt())
+            setStroke(6, 0xFFFFFFFF.toInt())
+            val size = (14 * context.resources.displayMetrics.density).toInt()
+            setSize(size, size)
+        }
+        Marker(mapView).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = dot
+            setOnMarkerClickListener { _, _ -> false }
+        }
+    }
+    LaunchedEffect(userLocation) {
+        val loc = userLocation
+        if (loc == null) {
+            mapView.overlays.remove(phoneMarker)
+        } else {
+            phoneMarker.position = GeoPoint(loc.latitude, loc.longitude)
+            if (!mapView.overlays.contains(phoneMarker)) {
+                mapView.overlays.add(0, phoneMarker)
+            }
+        }
+        mapView.invalidate()
+    }
+
     // Keep markers in step with the pins.
     LaunchedEffect(pins) {
         markerMap.values.forEach { mapView.overlays.remove(it) }

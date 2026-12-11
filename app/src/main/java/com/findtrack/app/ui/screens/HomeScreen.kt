@@ -71,6 +71,7 @@ import com.findtrack.app.ui.theme.PageBg
 import com.findtrack.app.ui.theme.TextPrimary
 import com.findtrack.app.ui.theme.TextSecondary
 import com.findtrack.app.ui.theme.TextTertiary
+import com.findtrack.app.util.PositionPredictor
 import com.findtrack.app.util.TimeFormat
 import kotlin.math.roundToInt
 
@@ -94,6 +95,7 @@ fun HomeScreen(
     val bluetoothAvailable = vm.bluetoothAvailable
     val selectedDevice by vm.selectedDevice.collectAsStateWithLifecycle()
     val selectedAddress by vm.selectedAddress.collectAsStateWithLifecycle()
+    val trackingAddress by vm.trackingAddress.collectAsStateWithLifecycle()
     val demoMode by vm.demoMode.collectAsStateWithLifecycle()
     val savedCount by vm.savedCount.collectAsStateWithLifecycle()
     val updateState by vm.updateState.collectAsStateWithLifecycle()
@@ -108,28 +110,38 @@ fun HomeScreen(
     val featured: DeviceListEntry? = selectedDevice
         ?: devices.firstOrNull { it.lastSeen != null }
 
-    // One pin per device that has a real recorded GPS fix. A BLE scan only
-    // gives distance (never direction), so devices without a fix are not drawn
-    // at an invented position.
-    val pins = remember(devices, selectedAddress, latestFixes) {
-        devices
-            .filter { !it.isDemo }
-            .mapNotNull { entry ->
-                val fix = latestFixes[entry.address] ?: return@mapNotNull null
-                val lat = fix.lat ?: return@mapNotNull null
-                val lon = fix.lon ?: return@mapNotNull null
-                MapPin(
-                    address = entry.address,
-                    iconType = entry.iconType,
-                    distanceM = entry.distanceM ?: 10.0,
-                    selected = entry.address == selectedAddress,
-                    rssi = entry.rssi,
-                    lat = lat,
-                    lon = lon,
-                    calloutTitle = entry.name,
-                    calloutSubtitle = "Last seen ${TimeFormat.relative(fix.timestamp)}"
-                )
-            }
+    // One pin only: the connected device. That is the device being tracked,
+    // else the selected one. Every nearby device is listed in Devices, not
+    // drawn here.
+    val targetAddress = trackingAddress ?: selectedAddress ?: featured?.address
+    val pins: List<MapPin> = remember(devices, targetAddress, latestFixes, userLatLng) {
+        val entry = targetAddress?.let { address -> devices.firstOrNull { it.address == address } }
+            ?: return@remember emptyList()
+        if (entry.isDemo) return@remember emptyList()
+        val fix = latestFixes[entry.address]
+        // Bluetooth gives distance, never direction. Keep the direction to the
+        // last known place and put the device at the current distance.
+        val predicted = PositionPredictor.predict(
+            phoneLat = userLatLng?.latitude,
+            phoneLon = userLatLng?.longitude,
+            lastLat = fix?.lat,
+            lastLon = fix?.lon,
+            distanceM = entry.distanceM
+        ) ?: return@remember emptyList()
+        listOf(
+            MapPin(
+                address = entry.address,
+                iconType = entry.iconType,
+                distanceM = entry.distanceM ?: 10.0,
+                selected = true,
+                rssi = entry.rssi,
+                lat = predicted.lat,
+                lon = predicted.lon,
+                calloutTitle = entry.name,
+                calloutSubtitle = "Likely here • about " +
+                    DistanceEstimator.formatDistance(predicted.accuracyM)
+            )
+        )
     }
 
     Column(
