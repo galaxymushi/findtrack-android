@@ -427,37 +427,6 @@ fun HomeScreen(
                     )
                 }
             }
-            if (devices.isNotEmpty() && pins.isEmpty() && !demoMode) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Place,
-                        contentDescription = null,
-                        tint = TextTertiary
-                    )
-                    Text(
-                        text = "No saved locations yet",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = if (vm.hasLocationPermission()) {
-                            "Tap a device to save where it was last seen."
-                        } else {
-                            "Allow location access to pin devices here."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                }
-            }
         }
 
         // ------------------------------------------- featured device card
