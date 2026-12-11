@@ -33,7 +33,7 @@ After the download, open the file on the phone. Android asks you to allow instal
 | **Release APK (signed, R8)** | `app/build/outputs/apk/release/app-release.apk` |
 | Complete source code | `app/src/main/java/com/findtrack/app/…` |
 | Unit tests | `app/src/test/java/com/findtrack/app/…` |
-| Development keystore | `app/findtrack.keystore` (see §6) |
+| Signing key | outside the repo, path in `local.properties` (see §6) |
 
 ---
 
@@ -209,7 +209,8 @@ If you prefer Google Maps, add an API key and the app uses Google tiles instead.
 cd android
 gradlew assembleDebug       # debug APK
 gradlew testDebugUnitTest   # unit tests
-gradlew assembleRelease     # signed release APK (after keystore exists)
+gradlew assembleRelease     # signed release APK (for GitHub downloads)
+gradlew bundlePlay          # signed AAB for Google Play (no self-update)
 ```
 No backend setup is required — FindTrack stores everything on-device. Maps work
 with no credential (OpenStreetMap); a Google Maps API key (§4) is optional.
@@ -220,17 +221,25 @@ with no credential (OpenStreetMap); a Google Maps API key (§4) is optional.
 
 - **Debug APK** is signed with the auto-generated Android debug keystore —
   ideal for installation and testing (deliverable for this phase).
-- **Release APK** uses `app/findtrack.keystore` if that file is present locally;
-  otherwise Gradle falls back to the debug keystore. The keystore is **not
-  committed** and is not part of this delivery, so builds on a new machine are
-  debug-signed until you add it.
-- **Updates install over the old version only with the same signing key.** Keep
-  the release keystore safe; if you change keys, users must uninstall once.
-- For production (Play Store) distribution:
-  1. Create your own keystore: `keytool -genkey -v -keystore company.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
-  2. Store it + passwords in CI secrets, never in git.
-  3. Point `signingConfigs.release` in `app/build.gradle.kts` at it (or use
-     environment variables) and rebuild `assembleRelease`.
+- **Release APK and Play AAB** are signed with your own upload key. The key
+  lives **outside** this repository (default: `~/.findtrack-upload/upload-keystore.jks`).
+  Its path and passwords are read from `local.properties`:
+  ```
+  upload.keystore.path=C:/Users/you/.findtrack-upload/upload-keystore.jks
+  upload.keystore.password=...
+  upload.keystore.alias=findtrack
+  upload.keystore.keyPassword=...
+  ```
+- If those lines are missing, Gradle falls back to the debug key, and Google
+  Play rejects the upload.
+- **Back up the keystore and its passwords.** Without them you cannot update the
+  app on Google Play.
+- **Updates install over the old version only with the same signing key.** The
+  upload key replaced the old debug key in 1.5.4, so users who installed an
+  older APK must uninstall it once before installing 1.5.4.
+- **Two build types:** `release` is for GitHub and keeps the in-app APK updater.
+  `play` is for Google Play and has no self-updater, and no
+  `REQUEST_INSTALL_PACKAGES` permission, because Play updates the app.
 
 ---
 

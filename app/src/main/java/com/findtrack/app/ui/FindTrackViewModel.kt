@@ -483,6 +483,11 @@ class FindTrackViewModel(app: Application) : AndroidViewModel(app) {
      * notification, at most once per released version.
      */
     fun checkForUpdates(notify: Boolean = false) {
+        // The Play build is updated by Google Play, so it never looks at GitHub.
+        if (!BuildConfig.SELF_UPDATE) {
+            _updateState.value = UpdateState.UpToDate
+            return
+        }
         if (updateCheckJob?.isActive == true) return
         updateCheckJob = viewModelScope.launch {
             _updateState.value = UpdateState.Checking

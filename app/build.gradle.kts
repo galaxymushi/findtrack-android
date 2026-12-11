@@ -23,26 +23,35 @@ android {
         applicationId = "com.findtrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.5.3"
+        versionCode = 13
+        versionName = "1.5.4"
         vectorDrawables.useSupportLibrary = true
 
         // Injected into AndroidManifest as ${MAPS_API_KEY}. Empty is allowed —
         // the app falls back to its offline stylized map when no key is present.
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+        // The GitHub build can download and install its own new APK. The Play
+        // build must not: Play updates the app itself. See buildTypes below.
+        buildConfigField("boolean", "SELF_UPDATE", "true")
     }
 
     signingConfigs {
-        // A development release keystore generated for this project (see README "Signing").
-        // For production distribution, replace with your own credentials / CI secrets.
-        val releaseKeystore = file("findtrack.keystore")
-        if (releaseKeystore.exists()) {
+        // The upload key is kept OUTSIDE the repository. Its path and passwords
+        // live in local.properties (git-ignored):
+        //   upload.keystore.path=/home/you/.findtrack-upload/upload-keystore.jks
+        //   upload.keystore.password=...
+        //   upload.keystore.alias=findtrack
+        //   upload.keystore.keyPassword=...
+        // Keep a backup of the keystore. Without it you cannot update the app.
+        val uploadPath = localProps.getProperty("upload.keystore.path")
+        val uploadKeystore = uploadPath?.let { rootProject.file(it) }
+        if (uploadKeystore != null && uploadKeystore.exists()) {
             create("release") {
-                storeFile = releaseKeystore
-                storePassword = "findtrack123"
-                keyAlias = "findtrack"
-                keyPassword = "findtrack123"
+                storeFile = uploadKeystore
+                storePassword = localProps.getProperty("upload.keystore.password")
+                keyAlias = localProps.getProperty("upload.keystore.alias")
+                keyPassword = localProps.getProperty("upload.keystore.keyPassword")
             }
         }
     }
@@ -61,6 +70,16 @@ android {
             )
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+
+        // Build for Google Play: same code, but no self-update. The Play build
+        // leaves out the "install packages" permission too, because only the
+        // GitHub build downloads APKs.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 
